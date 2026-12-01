@@ -74,4 +74,34 @@ CREATE CONSTRAINT TRIGGER entries_balanced
     AFTER INSERT ON entries
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION check_transaction_balanced();
+
+CREATE FUNCTION forbid_ledger_changes() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN 
+    RAISE EXCEPTION '% is append-only, post a reversing transaction instead', TG_TABLE_NAME
+        USING ERRCODE = 'restrict_violation';
+END;
+$$;
+
+CREATE TRIGGER transactions_append_only
+    BEFORE UPDATE OR DELETE ON transactions
+    FOR EACH ROW EXECUTE FUNCTION forbid_ledger_changes();
+
+CREATE TRIGGER entries_append_only
+    BEFORE UPDATE OR DELETE ON entries
+    FOR EACH ROW EXECUTE FUNCTION forbid_ledger_changes();
+
+CREATE VIEW account_balances AS
+SELECT
+    a.id AS account_id,
+    a.name,
+    a.currency,
+    coalesce(sum(
+        CASE WHEN e.direction = a.normal_balance THEN e.amount ELSE -e.amount END
+    ), 0)::bigint AS balance
+FROM accounts a
+LEFT JOIN entries e ON e.account_id = a.id
+GROUP BY a.id;
+
+COMMIT;
     
