@@ -9,7 +9,7 @@ CREATE TABLE accounts (
     currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
     normal_balance entry_direction NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
-    UINQUE(id, currency)
+    UNIQUE(id, currency)
 );
 
 CREATE INDEX acounts_owner_id_idx ON accounts(owner_id);
