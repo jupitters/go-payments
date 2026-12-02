@@ -1,5 +1,5 @@
 -- name: CreateTransaction :one
-INSERT INTO transations (description)
+INSERT INTO transactions (description)
 VALUES ($1)
 RETURNING *;
 
