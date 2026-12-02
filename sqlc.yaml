@@ -9,7 +9,7 @@ sql:
         out: internal/wallet/walletdb
         sql_package: pgx/v5
         emit_json_tags: true
-        emit_epty_slices: true
+        emit_empty_slices: true
         emit_enum_valid_method: true
         overrides:
         - db_type: uuid
