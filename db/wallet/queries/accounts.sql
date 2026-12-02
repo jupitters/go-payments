@@ -12,6 +12,6 @@ SELECT * FROM accounts
 WHERE owner_id = @owner_id::uuid
 ORDER BY created_at;
 
--- name: GetAccountBalande :one
+-- name: GetAccountBalance :one
 SELECT * FROM account_balances
 WHERE account_id = $1;

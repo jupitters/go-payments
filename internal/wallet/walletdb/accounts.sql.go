@@ -62,13 +62,13 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (Account, error)
 	return i, err
 }
 
-const getAccountBalande = `-- name: GetAccountBalande :one
+const getAccountBalance = `-- name: GetAccountBalance :one
 SELECT account_id, name, currency, balance FROM account_balances
 WHERE account_id = $1
 `
 
-func (q *Queries) GetAccountBalande(ctx context.Context, accountID uuid.UUID) (AccountBalance, error) {
-	row := q.db.QueryRow(ctx, getAccountBalande, accountID)
+func (q *Queries) GetAccountBalance(ctx context.Context, accountID uuid.UUID) (AccountBalance, error) {
+	row := q.db.QueryRow(ctx, getAccountBalance, accountID)
 	var i AccountBalance
 	err := row.Scan(
 		&i.AccountID,
