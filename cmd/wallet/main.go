@@ -22,7 +22,7 @@ func main() {
 	}
 	pool, err := postgres.NewPool(context.Background(), dsn)
 	if err != nil {
-		logger.Error("connect to postgres: %w", err)
+		logger.Error("connect to postgres", "err", err)
 		os.Exit(1)
 	}
 	logger.Info("connected to postgres", "max_conns", pool.Config().MaxConns)
