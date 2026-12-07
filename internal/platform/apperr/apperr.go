@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	ErrNotFOund = errors.New("not found")
+	ErrNotFound = errors.New("not found")
 	ErrConflict = errors.New("conflict")
 )
 
