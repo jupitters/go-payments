@@ -56,7 +56,7 @@ func TestError(t *testing.T) {
 			httpx.Error(rr, httptest.NewRequest("GET", "/", nil), tt.err)
 
 			if rr.Code != tt.status {
-				t.Error("status = %d, want %d", rr.Code, tt.status)
+				t.Errorf("status = %d, want %d", rr.Code, tt.status)
 			}
 			body := decodeError(t, rr)
 			if body.Error.Code != tt.code || body.Error.Message != tt.message {
