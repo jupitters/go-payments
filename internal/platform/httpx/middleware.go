@@ -3,6 +3,7 @@ package httpx
 import (
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"time"
 )
@@ -62,6 +63,31 @@ func AccessLog(logger *slog.Logger) Middleware {
 				slog.Int("status", rec.status),
 				slog.Duration("duration", time.Since(start)),
 				slog.Int("bytes", rec.bytes))
+		})
+	}
+}
+
+func Recover(logger *slog.Logger) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				v := recover()
+				if v == nil {
+					return
+				}
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				logger.ErrorContext(r.Context(), "panic recovered",
+					"panic", v,
+					"stack", string(debug.Stack()),
+				)
+				writeError(w, r, http.StatusInternalServerError, errorDetail{
+					Code:    "internal",
+					Message: "internal server error",
+				})
+			}()
+			next.ServeHTTP(w, r)
 		})
 	}
 }
