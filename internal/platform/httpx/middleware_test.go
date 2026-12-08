@@ -90,7 +90,7 @@ func TestRecover(t *testing.T) {
 	}
 	body := decodeError(t, rr)
 	if body.Error.Code != "internal" || body.Error.RequestID == "" {
-		t.Errorf("got code %1 and requested ID %q", body.Error.Code, body.Error.RequestID)
+		t.Errorf("got code %q and requested ID %q", body.Error.Code, body.Error.RequestID)
 	}
 	if !strings.Contains(buf.String(), "something broke") {
 		t.Errorf("panic not logged: %s", buf.String())

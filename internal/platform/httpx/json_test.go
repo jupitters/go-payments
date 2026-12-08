@@ -19,7 +19,7 @@ func TestDecodeJSON(t *testing.T) {
 		{"valid", `{"amount": 500}`, 200, ""},
 		{"empty", ``, 400, "body must not be empty"},
 		{"malformed", `{"amount": 5`, 400, "malformed JSON"},
-		{"wrong type", `{"amount": "500"}`, 400, `field "amount" must be a type int64`},
+		{"wrong type", `{"amount": "500"}`, 400, `field "amount" must be of type int64`},
 		{"unkown field", `{"amount": 500, "amout": 5}`, 400, `unknown field "amout"`},
 		{"two values", `{"amount": 1}{"amount": 2}`, 400, "body must contain a single JSON value"},
 		{"too large", `{"amount": 1, "pad": "` + strings.Repeat("x", 2<<20) + `"}`, 413, "body must be at most 1048576 bytes"},
