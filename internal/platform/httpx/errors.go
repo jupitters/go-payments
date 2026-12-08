@@ -27,7 +27,7 @@ func classify(err error) (int, string) {
 
 	switch {
 	case errors.As(err, &reqErr):
-		return reqErr.status, reqErr.Code
+		return reqErr.Status, reqErr.Code
 	case errors.As(err, &valErr):
 		return http.StatusUnprocessableEntity, "invalid_input"
 	case errors.Is(err, apperr.ErrNotFound):
