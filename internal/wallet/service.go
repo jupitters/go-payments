@@ -34,7 +34,7 @@ var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 func (s *Service) CreateWallet(ctx context.Context, ownerID, currency string) (Account, error) {
 	var v apperr.ValidationError
 	owner, err := uuid.Parse(ownerID)
-	if err != nil || ownerID == uuid.Nil {
+	if err != nil || owner == uuid.Nil {
 		v.Add("owner_id", "must be a UUID")
 	}
 	if !currencyCode.MatchString(currency) {
