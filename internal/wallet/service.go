@@ -81,3 +81,38 @@ func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, er
 	}
 	return s.store.Balance(ctx, id)
 }
+
+func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money) (Transaction, error) {
+	var v apperr.ValidationError
+	switch {
+	case amount.Amount < 0:
+		v.Add("amount", "must be a positive number of minor units, like 1050 for 10.50")
+	case amount.Amount > MaxAmount:
+		v.Add("amount", fmt.Sprintf("must be at most %d", MaxAmount))
+	}
+
+	w, err := s.Wallet(ctx, walletID)
+	if err != nil {
+		return Transaction{}, err
+	}
+
+	if amount.Currency != w.Currency {
+		v.Add("currency", "must match the wallet's currency "+w.Currency)
+	}
+	if err := v.Err(); err != nil {
+		return Transaction{}, err
+	}
+
+	settlement, err := s.store.SystemAccount(ctx, SettlementAccount, w.Currency)
+	if err != nil {
+		return Transaction{}, fmt.Errorf("settlement account for %s: %v", w.Currency, err)
+	}
+
+	return s.store.PostTransaction(ctx, NewTransaction{
+		Description: "deposit",
+		Postings: []Posting{
+			{AccountID: settlement.ID, Direction: Debit, Amount: amount.Amount, Currency: w.Currency},
+			{AccountID: w.ID, Direction: Credit, Amount: amount.Amount, Currency: w.Currency},
+		},
+	})
+}
