@@ -116,3 +116,41 @@ func (s *Service) Deposit(ctx context.Context, walletID uuid.UUID, amount Money)
 		},
 	})
 }
+
+const (
+	DefaultPageSize = 20
+	MaxPageSize     = 100
+)
+
+type EntryPage struct {
+	Entries    []Entry
+	NextCursor string
+}
+
+func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string, limit int) (EntryPage, error) {
+	var v apperr.ValidationError
+	if limit < 1 || limit > MaxPageSize {
+		v.Add("limit", fmt.Sprintf("must be between 1 and %d", MaxPageSize))
+	}
+	before, err := decodeCursor(cursor)
+	if err != nil {
+		v.Add("cursor", "invalid cursor")
+	}
+	if err := v.Err(); err != nil {
+		return EntryPage{}, err
+	}
+	if _, err := s.Wallet(ctx, walletID); err != nil {
+		return EntryPage{}, err
+	}
+
+	entries, err := s.store.Entries(ctx, walletID, before, int32(limit+1))
+	if err != nil {
+		return EntryPage{}, err
+	}
+	page := EntryPage{Entries: entries}
+	if len(entries) > limit {
+		page.Entries = entries[:limit]
+		page.NextCursor = encodeCursor(entries[limit-1].ID)
+	}
+	return page, nil
+}
