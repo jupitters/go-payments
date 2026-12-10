@@ -64,5 +64,20 @@ func (s *Service) CreateWallet(ctx context.Context, ownerID, currency string) (A
 		return Account{}, fmt.Errorf("%w: owner alerady has a wallet in %s", apperr.ErrConflict, currency)
 	}
 
-	return acc, nil
+	return acc, err
+}
+
+func (s *Service) Wallet(ctx context.Context, id uuid.UUID) (Account, error) {
+	acc, err := s.store.Account(ctx, id)
+	if errors.Is(err, ErrAccountNotFound) || (err == nil && acc.Kind != KindWallet) {
+		return Account{}, ErrWalletNotFound
+	}
+	return acc, err
+}
+
+func (s *Service) Balance(ctx context.Context, id uuid.UUID) (AccountBalance, error) {
+	if _, err := s.Wallet(ctx, id); err != nil {
+		return AccountBalance{}, err
+	}
+	return s.store.Balance(ctx, id)
 }
