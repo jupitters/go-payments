@@ -2,9 +2,11 @@ package wallet
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/jupitters/go-payments/internal/platform/apperr"
@@ -153,4 +155,19 @@ func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string
 		page.NextCursor = encodeCursor(entries[limit-1].ID)
 	}
 	return page, nil
+}
+
+func encodeCursor(id int64) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(id, 10)))
+}
+
+func decodeCursor(cursor string) (int64, error) {
+	if cursor == "" {
+		return 0, nil
+	}
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return 0, nil
+	}
+	return strconv.ParseInt(string(b), 10, 64)
 }
