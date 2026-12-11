@@ -58,7 +58,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /v1/wallets/{id}/entries", httpx.HandlerFunc(h.listEntries))
 }
 
-func walletID(r http.Request) (uuid.UUID, error) {
+func walletID(r *http.Request) (uuid.UUID, error) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		return uuid.Nil, ErrWalletNotFound
@@ -86,5 +86,40 @@ func (h *Handler) createWallet(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) getWallet(w http.ResponseWriter, r *http.Request) error {
+	id, err := walletID(r)
+	if err != nil {
+		return err
+	}
+
+	acc, err := h.svc.Wallet(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, toWallet(acc))
+
 	return nil
+}
+
+func (h *Handler) getBalance(w http.ResponseWriter, r *http.Request) error {
+	id, err := walletID(r)
+	if err != nil {
+		return nil
+	}
+
+	b, err := h.svc.Balance(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, balanceResponse{
+		WalletID: b.AccountID,
+		Balance: Money{
+			Amount:   b.Balance,
+			Currency: b.Currency,
+		},
+	})
+	return nil
+}
+
+func (h *Handler) deposit(w http.ResponseWriter, r *http.Request) error {
+
 }
