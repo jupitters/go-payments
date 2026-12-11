@@ -20,7 +20,7 @@ type (
 		Balance  Money     `json:"balance"`
 	}
 	depositResponse struct {
-		TransactionId uuid.UUID `json:"transaction_id"`
+		TransactionID uuid.UUID `json:"transaction_id"`
 		WalletID      uuid.UUID `json:"wallet_id"`
 		Amount        Money     `json:"amount"`
 		CreatedAt     time.Time `json:"created_at"`
@@ -121,5 +121,25 @@ func (h *Handler) getBalance(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) deposit(w http.ResponseWriter, r *http.Request) error {
+	id, err := walletID(r)
+	if err != nil {
+		return err
+	}
 
+	var amount Money
+	if err := httpx.DecodeJSON(w, r, &amount); err != nil {
+		return err
+	}
+
+	tx, err := h.svc.Deposit(r.Context(), id, amount)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusCreated, depositResponse{
+		TransactionID: tx.ID,
+		WalletID:      id,
+		Amount:        amount,
+		CreatedAt:     tx.CreatedAt,
+	})
+	return nil
 }
