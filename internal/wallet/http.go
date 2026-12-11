@@ -143,3 +143,34 @@ func (h *Handler) deposit(w http.ResponseWriter, r *http.Request) error {
 	})
 	return nil
 }
+
+func (h *Handler) listEntries(w http.ResponseWriter, r *http.Request) error {
+	id, err := walletID(r)
+	if err != nil {
+		return nil
+	}
+
+	limit, err := httpx.QueryInt(r, "limit", DefaultPageSize)
+	if err != nil {
+		return err
+	}
+	page, err := h.svc.Entries(r.Context(), id, r.URL.Query().Get("cursor"), limit)
+	if err != nil {
+		return nil
+	}
+	resp := entriesResponse{
+		Entries:    make([]entryResponse, len(page.Entries)),
+		NextCursor: page.NextCursor,
+	}
+	for i, e := range page.Entries {
+		resp.Entries[i] = entryResponse{
+			ID:            e.ID,
+			TransactionID: e.TransactionID,
+			Direction:     e.Direction,
+			Amount:        Money{Amount: e.Amount, Currency: e.Currency},
+			CreatedAt:     e.CreatedAt,
+		}
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, resp)
+	return nil
+}
