@@ -15,6 +15,7 @@ import (
 	"github.com/jupitters/go-payments/internal/platform/httpx"
 	"github.com/jupitters/go-payments/internal/platform/logging"
 	"github.com/jupitters/go-payments/internal/platform/postgres"
+	"github.com/jupitters/go-payments/internal/wallet"
 )
 
 var version = "dev"
@@ -55,7 +56,10 @@ func main() {
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]string{"status": "ready"})
 	})
-	mux.HandleFunc("/", http.NotFound)
+
+	svc := wallet.NewService(wallet.NewStore(pool))
+	wallet.NewHandler(svc).Register(mux)
+	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
