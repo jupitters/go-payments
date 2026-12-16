@@ -24,6 +24,15 @@ func (s *Store) Transfer(ctx context.Context, from, to uuid.UUID, amount int64, 
 
 		posted, err := insertTransaction(ctx, q, NewTransaction{
 			Description: "transfer",
+			Postings: []Posting{
+				{AccountID: from, Direction: Debit, Amount: amount, Currency: currency},
+				{AccountID: to, Direction: Credit, Amount: amount, Currency: currency},
+			},
 		})
+		return err
 	})
+	if err != nil {
+		return Transaction{}, fmt.Errorf("transfer: %w", err)
+	}
+	return posted, nil
 }
