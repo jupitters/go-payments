@@ -1,0 +1,29 @@
+package wallet
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jupitters/go-payments/internal/platform/apperr"
+	"github.com/jupitters/go-payments/internal/wallet/walletdb"
+)
+
+var ErrInsufficientFunds = apperr.NewRule("insufficient_funds", "insufficient funds")
+
+func (s *Store) Transfer(ctx context.Context, from, to uuid.UUID, amount int64, currency string) (Transaction, error) {
+	var posted Transaction
+	err := s.inTx(ctx, func(q *walletdb.Queries) error {
+		b, err := q.GetAccountBalance(ctx, from)
+		if err != nil {
+			return fmt.Errorf("get balance %s: %w", from, err)
+		}
+		if b.Balance < amount {
+			return fmt.Errorf("wallet %s: %w", from, ErrInsufficientFunds)
+		}
+
+		posted, err := insertTransaction(ctx, q, NewTransaction{
+			Description: "transfer",
+		})
+	})
+}
