@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jupitters/go-payments/internal/wallet"
 )
 
@@ -55,4 +56,45 @@ type (
 
 func walletBody(owner, currency string) string {
 	return fmt.Sprintf(`{"owner_id": %q, "currency": %q}`, owner, currency)
+}
+
+func createWallet(t *testing.T, api http.Handler, currency string) string {
+	t.Helper()
+	rr := call(api, "POST", "/v1/wallets", walletBody(uuid.NewString(), currency))
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("create wallet: status %d: %s", rr.Code, rr.Body)
+	}
+	return decode[walletJSON](t, rr).ID
+}
+
+func TestCreateWallet(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	owner := uuid.NewString()
+
+	tests := []struct {
+		name   string
+		body   string
+		status int
+		code   string
+	}{
+		{"created", walletBody(owner, "USD"), 201, ""},
+		{"once per currency", walletBody(owner, "USD"), 409, "conflict"},
+		{"another currency", walletBody(owner, "JPY"), 201, ""},
+		{"lowercase currency", walletBody(owner, "usd"), 422, "invalid_input"},
+		{"unsupported currency", walletBody(owner, "XYZ"), 422, "invalid_input"},
+		{"owner not a UUID", walletBody("alice", "USD"), 422, "invalid_input"},
+		{"unknown field", `{"currency": "USD", "balance": 100}`, 400, "bad_request"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := call(api, "POST", "/v1/wallets", tt.body)
+			if rr.Code != tt.status {
+				t.Fatalf("status = %d, want %d: %s", rr.Code, tt.code, rr.Body)
+			}
+			if got := decode[errorJSON](t, rr).Error.Code; got != tt.code {
+				t.Errorf("code = %q, want %q", got, tt.code)
+			}
+		})
+	}
 }
