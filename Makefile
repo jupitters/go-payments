@@ -25,8 +25,10 @@ test:
 WALLET_TEST_DATABASE_URL ?= postgres://payments:payments@localhost@5432/wallet?sslmode=disable
 export WALLET_TEST_DATABASE_URL
 
+PKGS ?= ./...
+
 test:
-	@go test -count=1 $(TESTFLAGS) ./...
+	@go test -count=1 $(TESTFLAGS) $(PKGS)
 
 .PHONY: run-wallet
 
