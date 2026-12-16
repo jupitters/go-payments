@@ -168,3 +168,18 @@ func TestEntriesPagination(t *testing.T) {
 		t.Errorf("got %v in %d pages, want %v in 2", amounts, pages, want)
 	}
 }
+
+func TestEntriesRejectBadQueries(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	id := createWallet(t, api, "USD")
+
+	for _, query := range []string{"limit=0", "limit=101", "limit=ten", "limit=not-a-cursor"} {
+		t.Run(query, func(t *testing.T) {
+			rr := call(api, "GET", "/v1/wallets/"+id+"/entries?"+query, "")
+			if rr.Code != http.StatusUnprocessableEntity {
+				t.Errorf("status = %d, want 422: %s", rr.Code, rr.Body)
+			}
+		})
+	}
+}
