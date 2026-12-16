@@ -22,7 +22,7 @@ func (s *Store) Transfer(ctx context.Context, from, to uuid.UUID, amount int64, 
 			return fmt.Errorf("wallet %s: %w", from, ErrInsufficientFunds)
 		}
 
-		posted, err := insertTransaction(ctx, q, NewTransaction{
+		posted, err = insertTransaction(ctx, q, NewTransaction{
 			Description: "transfer",
 			Postings: []Posting{
 				{AccountID: from, Direction: Debit, Amount: amount, Currency: currency},
