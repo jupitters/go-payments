@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -90,11 +91,80 @@ func TestCreateWallet(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rr := call(api, "POST", "/v1/wallets", tt.body)
 			if rr.Code != tt.status {
-				t.Fatalf("status = %d, want %d: %s", rr.Code, tt.code, rr.Body)
+				t.Fatalf("status = %d, want %d: %s", rr.Code, tt.status, rr.Body)
 			}
 			if got := decode[errorJSON](t, rr).Error.Code; got != tt.code {
 				t.Errorf("code = %q, want %q", got, tt.code)
 			}
 		})
+	}
+}
+
+func TestDeposit(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	id := createWallet(t, api, "USD")
+
+	tests := []struct {
+		name   string
+		wallet string
+		body   string
+		status int
+	}{
+		{"depoited", id, `{"amount": 2500, "currency":"USD}`, 201},
+		{"zero", id, `{"amount": 0, "currency": "USD"}`, 422},
+		{"negative", id, `{"amount": -2500, "currency": "USD"}`, 422},
+		{"over the maximum", id, `{"amount": 100000001, "currency": "USD"}`, 422},
+		{"wrong currency", id, `{"amount": 2500, "currency": "EUR"}`, 422},
+		{"decimal amount", id, `{"amount": 25.00, "currency": "USD}`, 400},
+		{"amount as a string", id, `{"amount": "2500", "currency": "USD"}`, 400},
+		{"unknown wallet", uuid.NewString(), `{"amount": 2500, "currency": "USD"}`, 404},
+		{"malformed wallet ID", "42", `{"amount": 2500, "currency": "USD"}`, 404},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := call(api, "POST", "/v1/wallets/"+tt.wallet+"/deposits", tt.body)
+			if rr.Code != tt.status {
+				t.Errorf("status = %d, want %d: %s", rr.Code, tt.status, rr.Body)
+			}
+		})
+	}
+
+	rr := call(api, "GET", "/v1/wallets/"+id+"/balance", "")
+	if got := decode[ballanceJSON](t, rr).Balance; got != (wallet.Money{Amount: 2500, Currency: "USD"}) {
+		t.Errorf("balance = %+v, want 2500 USD", got)
+	}
+}
+
+func TestEntriesPagination(t *testing.T) {
+	t.Parallel()
+	api := newAPI(t)
+	id := createWallet(t, api, "EUR")
+
+	for _, amount := range []int{100, 200, 300} {
+		body := fmt.Sprintf(`{"amount": %d, "currency": "EUR"}`, amount)
+		if rr := call(api, "POST", "/v1/wallets"+id+"/deposits", body); rr.Code != http.StatusCreated {
+			t.Fatalf("deposit %d: status %d: %s", amount, rr.Code, rr.Body)
+		}
+	}
+
+	var amounts []int64
+	pages, cursor := 0, ""
+	for pages < 5 {
+		rr := call(api, "GET", "/v1/wallets"+id+"/entries?limit=2&cursor="+cursor, "")
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", rr.Code, rr.Body)
+		}
+		page := decode[entriesJSON](t, rr)
+		for _, e := range page.Entries {
+			amounts = append(amounts, e.Amount.Amount)
+		}
+		pages++
+		if cursor = page.NextCursor; cursor == "" {
+			break
+		}
+	}
+	if want := []int64{300, 200, 100}; !slices.Equal(amounts, want) || pages != 2 {
+		t.Errorf("got %v in %d pages, want %v in 2", amounts, pages, want)
 	}
 }
