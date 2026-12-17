@@ -173,6 +173,20 @@ func (s *Service) Transfer(ctx context.Context, fromID, toID string, amount Mone
 	}, nil
 }
 
+func (s *Service) walletField(ctx context.Context, v *apperr.ValidationError, field, id string) (Account, error) {
+	wid, err := uuid.Parse(id)
+	if err != nil {
+		v.Add(field, "must be a wallet ID")
+		return Account{}, nil
+	}
+	w, err := s.Wallet(ctx, wid)
+	if errors.Is(err, ErrWalletNotFound) {
+		v.Add(field, "no such wallet")
+		return Account{}, nil
+	}
+	return w, err
+}
+
 const (
 	DefaultPageSize = 20
 	MaxPageSize     = 100
