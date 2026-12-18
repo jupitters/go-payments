@@ -1,6 +1,7 @@
 package wallet_test
 
 import (
+	"errors"
 	"sync"
 	"testing"
 
@@ -40,4 +41,41 @@ func concurrently(n int, fn func() error) []error {
 	close(start)
 	wg.Wait()
 	return errs
+}
+
+func tally(t *testing.T, errs []error) (ok, refused int) {
+	t.Helper()
+	var failed []error
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case errors.Is(err, wallet.ErrInsufficientFunds):
+			refused++
+		default:
+			failed = append(failed, err)
+		}
+	}
+	if len(failed) > 0 {
+		t.Errorf("%d of %d transfers failed, the first with: %v", len(failed), len(errs), failed[0])
+	}
+	return ok, refused
+}
+
+func TestTransferCannotOverflow(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+	svc := wallet.NewService(s)
+	alice, bob := newWallet(t, svc, 1000), newWallet(t, svc, 0)
+
+	errs := concurrently(10, func() error {
+		_, err := svc.Transfer(t.Context(), alice.String(), bob.String(), usd(500))
+		return err
+	})
+	if ok, _ := tally(t, errs); ok != 2 {
+		t.Errorf("%d transfers succeded, want 2", ok)
+	}
+	if got := balance(t, s, alice); got != 0 {
+		t.Errorf("alice's balance = %d, want 0", got)
+	}
 }
