@@ -221,4 +221,11 @@ func TestTransferEndpoint(t *testing.T) {
 			}
 		})
 	}
+
+	for id, want := range map[string]int64{alice: 400, bob: 600} {
+		rr := call(api, "POST", "/v1/wallets/"+id+"/balance", "")
+		if got := decode[ballanceJSON](t, rr).Balance.Amount; got != want {
+			t.Errorf("balance of %s = %d, want %d", id, got, want)
+		}
+	}
 }
