@@ -53,6 +53,10 @@ func badRequest(msg string) error {
 	return &requestError{http.StatusBadRequest, "bad_request", msg}
 }
 
+func NewError(status int, code, msg string) error {
+	return &requestError{status, code, msg}
+}
+
 func decodeError(err error) error {
 	var syntaxErr *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
