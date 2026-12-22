@@ -1,6 +1,6 @@
 BEGIN;
 
-CREATE TABLE idempotency_keys {
+CREATE TABLE idempotency_keys (
     scope text NOT NULL,
     key text NOT NULL,
     fingerprint bytea NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE idempotency_keys {
     expires_at timestamptz NOT NULL,
     PRIMARY KEY(scope, key),
     CHECK((status = 'completed') = (response_code IS NOT NULL AND response_body IS NOT NULL))
-};
+);
 
 CREATE INDEX idempotency_keys_expires_at_idx ON idempotency_keys(expires_at);
 
