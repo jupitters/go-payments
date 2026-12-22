@@ -6,7 +6,7 @@ ALTER TABLE accounts ADD COLUMN kind account_kind NOT NULL DEFAULT 'wallet';
 UPDATE accounts SET kind = 'system' WHERE owner_id IS NULL;
 ALTER TABLE accounts ALTER COLUMN kind DROP DEFAULT;
 
-ALTER TABLE acconts ADD CONSTRAINT account_kind_owner_check
+ALTER TABLE accounts ADD CONSTRAINT account_kind_owner_check
     CHECK ((kind = 'wallet') = (owner_id IS NOT NULL));
 
 CREATE UNIQUE INDEX accounts_wallet_owner_currency_idx
