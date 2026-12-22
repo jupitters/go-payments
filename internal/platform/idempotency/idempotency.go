@@ -52,3 +52,26 @@ func Fingerprint(method, path string, req any) ([]byte, error) {
 	h.Write(body)
 	return h.Sum(nil), nil
 }
+
+type Response struct {
+	Status   int
+	Body     []byte
+	Replayed bool
+}
+
+func JSON(status int, v any) (Response, error) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		return Response{}, err
+	}
+	return Response{Status: status, Body: append(body, '\n')}, nil
+}
+
+func (resp Response) Write(w http.ResponseWriter) {
+	if resp.Replayed {
+		w.Header().Set(ReplayedHeader, "true")
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(resp.Status)
+	w.Write(resp.Body)
+}
