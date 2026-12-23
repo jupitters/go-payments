@@ -1,7 +1,9 @@
 package idempotency
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -56,5 +58,34 @@ func (s *Store) existing(ctx context.Context, tx pgx.Tx, k Key) (Response, error
 		abandoned         bool
 	)
 	err := tx.QueryRow(ctx, `
-	SELECT `)
+		SELECT fingerprint, status, response_code, response_body,
+			locked_at < now() - $3::interval
+		FROM idempotency_keys
+		WHERE scope = $1 AND key $2
+		FOR UPDATE`,
+		k.Scope, k.Value, lease).Scan(&fingerprint, &status, &code, &body, &abandoned)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Response{}, ErrInProgress
+	}
+	if err != nil {
+		return Response{}, fmt.Errorf("get key: %w", err)
+	}
+
+	switch {
+	case !bytes.Equal(fingerprint, k.Fingerprint):
+		return Response{}, ErrKeyReused
+	case status == "completed":
+		return Response{Status: *code, Body: body, Replayed: true}, nil
+	case !abandoned:
+		return Response{}, ErrInProgress
+	}
+
+	_, err = tx.Exec(ctx, `
+		UPDATE idempotency_keys SET locked_at = now()
+		WHERE scope = $1 AND key = $2`,
+		k.Scope, k.Value)
+	if err != nil {
+		return Response{}, fmt.Errorf("take over key: %w", err)
+	}
+	return Response{}, nil
 }
