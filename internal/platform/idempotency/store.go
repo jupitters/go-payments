@@ -152,3 +152,22 @@ func (s *Store) release(ctx context.Context, k Key) {
 		slog.WarnContext(ctx, "release idempotency key", "err", err)
 	}
 }
+
+func (s *Store) Cleanup(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		tag, err := s.pool.Exec(ctx, `DELETE FROM idempotency_keys WHERE expires_at < now()`)
+		if err != nil {
+			slog.WarnContext(ctx, "delete expired idempotency keys", "err", err)
+			continue
+		}
+		slog.InfoContext(ctx, "deleted expired idempotency keys", "count", tag.RowsAffected())
+	}
+}
