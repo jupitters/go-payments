@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jupitters/go-payments/internal/platform/postgres"
 )
 
 const (
@@ -22,6 +24,25 @@ type Store struct {
 
 func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
+}
+
+func (s *Store) Run(ctx context.Context, k Key, work func(tx pgx.Tx) (Response, error)) (Response, error) {
+	resp, err := s.claim(ctx, k)
+	if err != nil || resp.Replayed {
+		return resp, err
+	}
+
+	err = postgres.Retry(ctx, func() error {
+		var err error
+		resp, err = s.attempt(ctx, k, work)
+		return err
+	})
+	if err != nil {
+		s.release(ctx, k)
+		return Response{}, err
+	}
+
+	return resp, nil
 }
 
 func (s *Store) claim(ctx context.Context, k Key) (Response, error) {
@@ -117,4 +138,17 @@ func (s *Store) attempt(ctx context.Context, k Key, work func(tx pgx.Tx) (Respon
 		return Response{}, fmt.Errorf("commit: %w", err)
 	}
 	return resp, nil
+}
+
+func (s *Store) release(ctx context.Context, k Key) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	_, err := s.pool.Exec(ctx, `
+		DELETE FROM idempotency_keys
+		WHERE scope = $1 AND key = $2 AND status = 'in_progress'`,
+		k.Scope, k.Value)
+	if err != nil {
+		slog.WarnContext(ctx, "release idempotency key", "err", err)
+	}
 }
