@@ -89,3 +89,32 @@ func (s *Store) existing(ctx context.Context, tx pgx.Tx, k Key) (Response, error
 	}
 	return Response{}, nil
 }
+
+func (s *Store) attempt(ctx context.Context, k Key, work func(tx pgx.Tx) (Response, error)) (Response, error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return Response{}, fmt.Errorf("begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	resp, err := work(tx)
+	if err != nil {
+		return Response{}, err
+	}
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE idempotency_keys
+		SET status = 'completed', response_code = $3, response_body = $4, completed_at = now()
+		WHERE scope = $1 AND key = $2 AND status = 'in_progress'`,
+		k.Scope, k.Value, resp.Status, resp.Body)
+	if err != nil {
+		return Response{}, fmt.Errorf("complete key: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return Response{}, ErrInProgress
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Response{}, fmt.Errorf("commit: %w", err)
+	}
+	return resp, nil
+}
