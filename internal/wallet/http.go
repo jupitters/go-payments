@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jupitters/go-payments/internal/platform/httpx"
+	"github.com/jupitters/go-payments/internal/platform/idempotency"
 )
 
 type (
@@ -50,11 +51,12 @@ func toWallet(a Account) walletResponse {
 }
 
 type Handler struct {
-	svc *Service
+	svc  *Service
+	keys *idempotency.Store
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc *Service, keys *idempotency.Store) *Handler {
+	return &Handler{svc: svc, keys: keys}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
