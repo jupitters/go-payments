@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jupitters/go-payments/internal/platform/httpx"
 	"github.com/jupitters/go-payments/internal/platform/idempotency"
 )
@@ -74,6 +75,25 @@ func walletID(r *http.Request) (uuid.UUID, error) {
 		return uuid.Nil, ErrWalletNotFound
 	}
 	return id, nil
+}
+
+func caller(*http.Request) string {
+	return "anonymous"
+}
+
+func (h *Handler) idempotent(w http.ResponseWriter, r *http.Request, req any, do func(svc *Service) (idempotency.Response, error)) error {
+	key, err := idempotency.NewKey(r, caller(r), req)
+	if err != nil {
+		return err
+	}
+	resp, err := h.keys.Run(r.Context(), key, func(tx pgx.Tx) (idempotency.Response, error) {
+		return do(h.svc.WithTx(tx))
+	})
+	if err != nil {
+		return err
+	}
+	resp.Write(w)
+	return nil
 }
 
 func (h *Handler) createWallet(w http.ResponseWriter, r *http.Request) error {
@@ -164,20 +184,21 @@ func (h *Handler) transfer(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
 		return err
 	}
-	amount := Money{Amount: req.Amount, Currency: req.Currency}
-	tr, err := h.svc.Transfer(r.Context(), req.From, req.To, amount)
-	if err != nil {
-		return err
-	}
-	httpx.WriteJSON(w, r, http.StatusCreated, transferResponse{
-		TransactionID: tr.TransactionID,
-		From:          tr.From,
-		To:            tr.To,
-		Amount:        tr.Amount,
-		CreatedAt:     tr.CreatedAt,
-	})
+	return h.idempotent(w, r, req, func(svc *Service) (idempotency.Response, error) {
+		amount := Money{Amount: req.Amount, Currency: req.Currency}
+		tr, err := h.svc.Transfer(r.Context(), req.From, req.To, amount)
+		if err != nil {
+			return idempotency.Response{}, err
+		}
 
-	return nil
+		return idempotency.JSON(http.StatusCreated, transferResponse{
+			TransactionID: tr.TransactionID,
+			From:          tr.From,
+			To:            tr.To,
+			Amount:        tr.Amount,
+			CreatedAt:     tr.CreatedAt,
+		})
+	})
 }
 
 func (h *Handler) listEntries(w http.ResponseWriter, r *http.Request) error {
