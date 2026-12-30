@@ -46,3 +46,16 @@ func (s *Store) cached(ctx context.Context, k Key) (Response, error) {
 	}
 	return Response{Status: c.Status, Body: c.Body, Replayed: true}, nil
 }
+
+func (s *Store) remember(ctx context.Context, k Key, resp Response) {
+	if s.cache == nil {
+		return
+	}
+	data, err := json.Marshal(cachedResponse{Fingerprint: k.Fingerprint, Status: resp.Status, Body: resp.Body})
+	if err == nil {
+		err = s.cache.Set(ctx, cacheKey(k), data, cacheTTL).Err()
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "idempotency cache unavailable, response not cached", "err", err)
+	}
+}
