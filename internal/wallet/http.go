@@ -161,17 +161,18 @@ func (h *Handler) deposit(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	tx, err := h.svc.Deposit(r.Context(), id, amount)
-	if err != nil {
-		return err
-	}
-	httpx.WriteJSON(w, r, http.StatusCreated, depositResponse{
-		TransactionID: tx.ID,
-		WalletID:      id,
-		Amount:        amount,
-		CreatedAt:     tx.CreatedAt,
+	return h.idempotent(w, r, amount, func(svc *Service) (idempotency.Response, error) {
+		tx, err := h.svc.Deposit(r.Context(), id, amount)
+		if err != nil {
+			return idempotency.Response{}, err
+		}
+		return idempotency.JSON(http.StatusCreated, depositResponse{
+			TransactionID: tx.ID,
+			WalletID:      id,
+			Amount:        amount,
+			CreatedAt:     tx.CreatedAt,
+		})
 	})
-	return nil
 }
 
 func (h *Handler) transfer(w http.ResponseWriter, r *http.Request) error {

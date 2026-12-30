@@ -13,6 +13,7 @@ import (
 
 	"github.com/jupitters/go-payments/internal/platform/config"
 	"github.com/jupitters/go-payments/internal/platform/httpx"
+	"github.com/jupitters/go-payments/internal/platform/idempotency"
 	"github.com/jupitters/go-payments/internal/platform/logging"
 	"github.com/jupitters/go-payments/internal/platform/postgres"
 	"github.com/jupitters/go-payments/internal/wallet"
@@ -58,7 +59,8 @@ func main() {
 	})
 
 	svc := wallet.NewService(wallet.NewStore(pool))
-	wallet.NewHandler(svc).Register(mux)
+	keys := idempotency.NewStore(pool)
+	wallet.NewHandler(svc, keys).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
@@ -73,6 +75,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	go keys.Cleanup(ctx, time.Hour)
 
 	go func() {
 		logger.Info("wallet service listening", "addr", srv.Addr)
