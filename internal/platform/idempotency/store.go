@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jupitters/go-payments/internal/platform/postgres"
+	"github.com/redis/go-redis/v9"
 )
 
 const (
@@ -19,17 +20,26 @@ const (
 )
 
 type Store struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	cache *redis.Client
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+func NewStore(pool *pgxpool.Pool, cache *redis.Client) *Store {
+	return &Store{pool: pool, cache: cache}
 }
 
 func (s *Store) Run(ctx context.Context, k Key, work func(tx pgx.Tx) (Response, error)) (Response, error) {
-	resp, err := s.claim(ctx, k)
-	if err != nil || resp.Replayed {
+	if resp, err := s.cached(ctx, k); resp.Replayed || err != nil {
 		return resp, err
+	}
+
+	resp, err := s.claim(ctx, k)
+	switch {
+	case err != nil:
+		return Response{}, err
+	case resp.Replayed:
+		s.remember(ctx, k, resp)
+		return resp, nil
 	}
 
 	err = postgres.Retry(ctx, func() error {
