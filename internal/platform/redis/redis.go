@@ -3,6 +3,7 @@ package redis
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -26,6 +27,6 @@ func NewClient(url string) (*goredis.Client, error) {
 
 type logger struct{}
 
-func (logger) Printf(ctx, context.Context, format string, v ...any) {
+func (logger) Printf(ctx context.Context, format string, v ...any) {
 	slog.DebugContext(ctx, fmt.Sprintf(format, v...), "component", "go-redis")
 }
